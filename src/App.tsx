@@ -22,13 +22,93 @@
 //      แล้วแสดงฟอร์มด้วย {open && <AddForm ... />}
 //   3. หลังเรียนช่วง F: ย้าย useEffect จากข้อ 1 ไปไว้ที่ src/hooks/useDocumentTitle.ts
 
-// ผู้ยืมของแอปนี้ ลบ // ข้างหน้าเมื่อเริ่ม CP2
-// const USER_ID = "ก้อง";
+import { useState } from "react";
+import type { Equipment } from "./types";
+import { AddForm } from "./components/AddForm";
+import { EquipmentList } from "./components/EquipmentList";
+import { loadItems, saveItems } from "./data/store";
+import {
+  addItem,
+  borrowItem,
+  listAvailable,
+  removeItem,
+  returnItem,
+} from "./domain/borrowRules";
+import { useDocumentTitle } from "./hooks/useDocumentTitle";
+
+const USER_ID = "ก้อง";
+
+function getErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : "ผิดพลาด";
+}
 
 export default function App() {
+  const [items, setItems] = useState<Equipment[]>(loadItems);
+  const [message, setMessage] = useState("");
+  const [open, setOpen] = useState(true);
+  const availableCount = listAvailable(items).length;
+
+  useDocumentTitle(`ว่าง ${availableCount} ชิ้น`);
+
+  function handleAdd(name: string): boolean {
+    try {
+      const next = addItem(items, name);
+      setItems(next);
+      saveItems(next);
+      setMessage("");
+      return true;
+    } catch (err) {
+      setMessage(getErrorMessage(err));
+      return false;
+    }
+  }
+
+  function handleBorrow(id: number) {
+    try {
+      const next = borrowItem(items, id, USER_ID);
+      setItems(next);
+      saveItems(next);
+      setMessage("");
+    } catch (err) {
+      setMessage(getErrorMessage(err));
+    }
+  }
+
+  function handleReturn(id: number) {
+    try {
+      const next = returnItem(items, id);
+      setItems(next);
+      saveItems(next);
+      setMessage("");
+    } catch (err) {
+      setMessage(getErrorMessage(err));
+    }
+  }
+
+  function handleRemove(id: number) {
+    const next = removeItem(items, id);
+    setItems(next);
+    saveItems(next);
+    setMessage("");
+  }
+
   return (
     <main>
       <h1>ระบบยืม-คืนอุปกรณ์</h1>
+      <button type="button" onClick={() => setOpen((prev) => !prev)}>
+        {open ? "ซ่อนฟอร์ม" : "เปิดฟอร์ม"}
+      </button>
+      {open && <AddForm onAdd={handleAdd} />}
+      {message && <p role="alert">{message}</p>}
+      <p>
+        มีอุปกรณ์ {items.length} รายการ · ว่าง {availableCount}
+      </p>
+      <EquipmentList
+        items={items}
+        onBorrow={handleBorrow}
+        onReturn={handleReturn}
+        onRemove={handleRemove}
+      />
     </main>
   );
 }
